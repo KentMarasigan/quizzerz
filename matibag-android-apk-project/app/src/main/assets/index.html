@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0D0F12" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>MATIBAG — Question Bank Drill</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .display { font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.03em; }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  :root, [data-theme="dark"] {
+    --bg: #0D0F12;
+    --bg-glass: rgba(13, 15, 18, 0.86);
+    --panel: #16191F;
+    --panel-2: #1E222B;
+    --panel-hover: #252A35;
+    --border: #282D38;
+    --text: #F2F4F8;
+    --dim: #8E95A5;
+    --accent: #E59A33;
+    --accent-soft: rgba(229, 154, 51, 0.14);
+    --accent-2: #F4C430;
+    --good: #34C77B;
+    --good-soft: rgba(52, 199, 123, 0.14);
+    --bad: #EF5350;
+    --bad-soft: rgba(239, 83, 80, 0.14);
+    --warn: #F4B942;
+    --warn-soft: rgba(244, 185, 66, 0.12);
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    --gauge-bad: #EF5350; --gauge-warn: #F4B942; --gauge-good: #34C77B;
+  }
+  [data-theme="light"] {
+    --bg: #F4F5F7;
+    --bg-glass: rgba(244, 245, 247, 0.90);
+    --panel: #FFFFFF;
+    --panel-2: #F0F2F5;
+    --panel-hover: #E6E9EF;
+    --border: #DDE1E8;
+    --text: #11141A;
+    --dim: #606775;
+    --accent: #C27416;
+    --accent-soft: rgba(194, 116, 22, 0.12);
+    --accent-2: #D49A14;
+    --good: #1F9D5D;
+    --good-soft: rgba(31, 157, 93, 0.12);
+    --bad: #D63939;
+    --bad-soft: rgba(214, 57, 57, 0.12);
+    --warn: #C98A10;
+    --warn-soft: rgba(201, 138, 16, 0.12);
+    --shadow: 0 6px 20px rgba(17, 20, 26, 0.06);
+    --gauge-bad: #D63939; --gauge-warn: #C98A10; --gauge-good: #1F9D5D;
+  }
+
+  #root { min-height: 100vh; background: var(--bg); color: var(--text); }
+  .app-shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: var(--bg-glass);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 860px; margin: 0 auto; padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .brand-mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #0D0F12; font-weight: 800; font-size: 15px; flex-shrink: 0;
+  }
+  .desktop-nav { display: flex; align-items: center; gap: 6px; }
+  .nav-pill {
+    background: transparent; border: 1px solid transparent; color: var(--dim);
+    padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; transition: all .15s;
+  }
+  .nav-pill:hover { color: var(--text); background: var(--panel-2); }
+  .nav-pill.active { color: var(--accent); background: var(--accent-soft); border-color: rgba(229,154,51,0.25); }
+  .badge {
+    background: var(--warn); color: #0D0F12; font-size: 10px; font-weight: 700;
+    padding: 1px 6px; border-radius: 999px; line-height: 1.4;
+  }
+
+  .wrap { max-width: 860px; width: 100%; margin: 0 auto; padding: 24px 16px 96px; flex: 1; }
+
+  .bottom-nav {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
+    background: var(--bg-glass);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav-inner { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 520px; margin: 0 auto; gap: 4px; }
+  .bnav-btn {
+    background: none; border: none; color: var(--dim); padding: 6px 4px; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 600; position: relative; transition: color .15s;
+  }
+  .bnav-btn.active { color: var(--accent); }
+  .bnav-badge {
+    position: absolute; top: 2px; right: calc(50% - 18px);
+    background: var(--warn); color: #0D0F12; font-size: 9px; font-weight: 800;
+    padding: 1px 5px; border-radius: 999px;
+  }
+  @media (max-width: 640px) {
+    .desktop-nav .nav-pill { display: none; }
+    .bottom-nav { display: block; }
+    .wrap { padding: 18px 14px 104px; }
+  }
+
+  .dim { color: var(--dim); }
+  .txt { color: var(--text); }
+  .row { display: flex; align-items: center; }
+  .between { justify-content: space-between; }
+  .center { justify-content: center; align-items: center; }
+  .col { display: flex; flex-direction: column; }
+  .gap1 { gap: 4px; } .gap2 { gap: 8px; } .gap3 { gap: 12px; } .gap4 { gap: 16px; }
+  .wrapok { flex-wrap: wrap; }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+  .panel-flat { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
+  .section-title { font-size: 20px; font-weight: 800; margin: 0 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .track { background: var(--panel-2); border-radius: 999px; overflow: hidden; height: 8px; width: 100%; }
+  .fill { background: linear-gradient(90deg, var(--accent), var(--accent-2)); height: 100%; transition: width .25s ease; border-radius: 999px; }
+
+  textarea, input[type=text], input[type=search], input[type=number], select {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px;
+  }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input[type=file] { color: var(--text); font-size: 13px; width: 100%; }
+  button { font-family: inherit; cursor: pointer; border-radius: 10px; border: 1px solid transparent; transition: all .15s; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .btn-primary { background: var(--accent); color: #0D0F12; font-weight: 700; font-size: 14px; padding: 11px 18px; border: none; }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+  .btn-secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); font-weight: 600; font-size: 14px; padding: 10px 16px; }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-hover); }
+  .btn-secondary:disabled { opacity: .35; cursor: not-allowed; }
+
+  .icon-btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    width: 36px; height: 36px; border-radius: 10px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  .answer-btn {
+    background: var(--panel); border: 1.5px solid var(--border); color: var(--text);
+    text-align: left; padding: 15px 16px; border-radius: 12px;
+    display: flex; gap: 14px; align-items: flex-start; width: 100%;
+    font-size: 15px; line-height: 1.45;
+  }
+  .answer-btn:hover { border-color: var(--accent); background: var(--panel-2); }
+  .answer-selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+  .answer-letter {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--panel-2); color: var(--accent); font-weight: 700; font-size: 13px; flex-shrink: 0;
+  }
+  .answer-selected .answer-letter { background: var(--accent); color: #0D0F12; }
+
+  .chip { font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--dim); background: var(--panel-2); }
+  .chip:hover { color: var(--text); border-color: var(--dim); }
+  .chip-active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+  .banner-warn { background: var(--warn-soft); border: 1px solid var(--warn); border-radius: 12px; padding: 12px 16px; color: var(--text); font-size: 14px; }
+  .review-choice { padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border); font-size: 14px; color: var(--text); }
+  .review-correct { border-color: var(--good); background: var(--good-soft); }
+  .review-wrong { border-color: var(--bad); background: var(--bad-soft); }
+
+  .hero-grid { display: grid; grid-template-columns: 240px 1fr; gap: 14px; margin-bottom: 28px; }
+  @media (max-width: 680px) { .hero-grid { grid-template-columns: 1fr; } }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 520px) { .grid3 { grid-template-columns: repeat(2, 1fr); } }
+  .stat-value { font-size: 22px; font-weight: 700; }
+
+  .modecards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 780px) { .modecards { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .modecards { grid-template-columns: 1fr; } }
+
+  .upload-zone { border: 2px dashed var(--border); border-radius: 14px; padding: 24px 16px; background: var(--panel-2); text-align: center; transition: border-color .15s; }
+  .upload-zone:hover { border-color: var(--accent); }
+
+  .toast {
+    position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--accent); color: var(--text);
+    padding: 11px 18px; border-radius: 12px; font-size: 14px; font-weight: 500;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .4); z-index: 70; max-width: 92vw; text-align: center;
+  }
+  a.linklike, button.linklike { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; font-size: inherit; }
+  .previewcard { border-left: 4px solid var(--border); }
+  .previewcard.pc-ok { border-left-color: var(--good); }
+  .previewcard.pc-review { border-left-color: var(--warn); }
+  .debugpanel {
+    position: fixed; bottom: 76px; right: 12px; width: 280px; max-height: 68vh; overflow: auto;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; font-size: 11px; z-index: 65; box-shadow: 0 12px 32px rgba(0,0,0,.45);
+  }
+  .debugpanel .row.between { padding: 3px 0; border-bottom: 1px dashed var(--border); }
+  ::selection { background: var(--accent); color: #0D0F12; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+</style>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+<body>
+<div id="root">
+  <noscript>
+    <div style="padding:32px;font-family:sans-serif;color:#F2F4F8;background:#0D0F12;min-height:100vh;">
+      <h2>JavaScript is disabled</h2>
+      <p>If you opened this file on Android, open it with <b>Chrome</b> instead of the built-in HTML Viewer.</p>
+    </div>
+  </noscript>
+</div>
+<script>
+window.onerror = function (msg, src, line) {
+  var r = document.getElementById("root");
+  if (r && !r.innerHTML.trim()) {
+    r.innerHTML = '<div style="padding:24px;color:#EF5350;font-family:monospace;">App error: ' + msg + ' (line ' + line + ')</div>';
+  }
+};
+
+// ---------- DB (localStorage) ----------
+const DB = {
+  async get(key, fallback) {
+    try {
+      const res = window.localStorage.getItem(key);
+      if (res !== null) {
+        const parsed = JSON.parse(res);
+        if (parsed !== null && parsed !== undefined) return parsed;
+      }
+      return fallback;
+    } catch (e) { return fallback; }
+  },
+  async set(key, value) {
+    state.dbSaveStatus = "saving"; render();
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      state.dbSaveStatus = "saved";
+    } catch (e) {
+      console.error("storage set failed", key, e);
+      state.dbSaveStatus = "error";
+      state.importErrors.push("Save failed (" + key + "): " + e.message);
+    }
+    render();
+  },
+};
+function persistBank() { DB.set("bank", state.bank); }
+function persistStats() { DB.set("stats", state.stats); }
+function persistMeta() { DB.set("meta", state.meta); }
+function persistSettings() { DB.set("settings", { theme: state.theme, appName: state.appName }); }
+function persistMockExams() { DB.set("mockExams", state.mockExamHistory); }
+
+// ---------- Helpers ----------
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function accOf(stats, qid) { const s = stats[qid]; if (!s || !s.timesAnswered) return null; return s.timesCorrect / s.timesAnswered; }
+function formatDuration(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return h + "h " + m + "m";
+  if (m > 0) return m + "m " + s + "s";
+  return s + "s";
+}
+function normalizeText(s) { return (s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+function normalizeForMatch(s) { return (s || "").toLowerCase().replace(/[^a-z0-9/.\-+]/g, " ").replace(/\s+/g, " ").trim(); }
+function newId(prefix) { return prefix + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 9); }
+function escapeHtml(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function polarPoint(cx, cy, r, pct) { const theta = Math.PI * (1 - pct / 100); return { x: cx + r * Math.cos(theta), y: cy - r * Math.sin(theta) }; }
+function arcPath(cx, cy, r, pctStart, pctEnd) { const p1 = polarPoint(cx, cy, r, pctStart), p2 = polarPoint(cx, cy, r, pctEnd); return "M " + p1.x + " " + p1.y + " A " + r + " " + r + " 0 0 1 " + p2.x + " " + p2.y; }
+
+function getActiveBank() {
+  if (state.activeFile === "All") return state.bank;
+  return state.bank.filter((q) => (q.sourceFile || "Unknown Source") === state.activeFile);
+}
+
+// ---------- Visual Color Answer Detector ----------
+function computeColorProfile(canvas) {
+  const w = canvas.width, h = canvas.height;
+  if (!w || !h) return null;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const BINS = 100;
+  const greenBins = new Float32Array(BINS);
+  const orangeBins = new Float32Array(BINS);
+  const stepX = Math.max(1, Math.floor(w / 200));
+  const stepY = Math.max(1, Math.floor(h / 200));
+  for (let y = 0; y < h; y += stepY) {
+    const bin = Math.min(BINS - 1, Math.floor((y / h) * BINS));
+    const rowOff = y * w * 4;
+    for (let x = 0; x < w; x += stepX) {
+      const idx = rowOff + x * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (g > 85 && g > r + 22 && g > b + 18) greenBins[bin]++;
+      else if (r > 170 && g > 75 && g < 185 && b < 110 && (r - b) > 75 && (r - g) > 25) orangeBins[bin]++;
+    }
+  }
+  return { greenBins, orangeBins, bins: BINS };
+}
+function detectAnswerFromColorProfile(profile, choiceBands) {
+  if (!profile || !choiceBands || !choiceBands.length) return null;
+  const { greenBins, orangeBins, bins } = profile;
+  const scores = choiceBands.map((band) => {
+    const b0 = Math.max(0, Math.floor((band.yTop - 0.015) * bins));
+    const b1 = Math.min(bins - 1, Math.ceil((band.yBot + 0.015) * bins));
+    let gSum = 0, oSum = 0;
+    for (let b = b0; b <= b1; b++) { gSum += greenBins[b]; oSum += orangeBins[b]; }
+    return gSum + oSum * 4;
+  });
+  let bestIdx = -1, bestScore = 0, secondBest = 0;
+  scores.forEach((sc, i) => {
+    if (sc > bestScore) { secondBest = bestScore; bestScore = sc; bestIdx = i; }
+    else if (sc > secondBest) { secondBest = sc; }
+  });
+  if (bestIdx !== -1 && bestScore >= 6 && bestScore >= Math.max(secondBest * 2.0, secondBest + 5)) {
+    return { correct: bestIdx, confidence: 95, needsReview: false };
+  }
+  return null;
+}
+
+// ---------- PDFParser ----------
+const PDFParser = {
+  async renderToCanvas(page, scale) {
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return canvas;
+  },
+  async ocrPage(page, worker) {
+    const canvas = await this.renderToCanvas(page, 1.8);
+    const colorProfile = computeColorProfile(canvas);
+    const h = canvas.height || 1;
+    const { data } = await worker.recognize(canvas);
+    canvas.width = 0; canvas.height = 0;
+    const lines = [];
+    if (data && Array.isArray(data.lines) && data.lines.length) {
+      for (const ln of data.lines) {
+        const text = (ln.text || "").trim();
+        if (!text) continue;
+        const yTop = ln.bbox ? Math.max(0, Math.min(1, ln.bbox.y0 / h)) : 0;
+        const yBot = ln.bbox ? Math.max(0, Math.min(1, ln.bbox.y1 / h)) : 0;
+        lines.push({ text, tokens: [{ text, bold: false }], yTop, yBot });
+      }
+    } else if (data && data.text) {
+      const raw = data.text.split(/\r?\n/).filter((l) => l.trim());
+      raw.forEach((text, i) => {
+        lines.push({ text: text.trim(), tokens: [{ text: text.trim(), bold: false }], yTop: i / Math.max(raw.length, 1), yBot: (i + 0.8) / Math.max(raw.length, 1) });
+      });
+    }
+    return { lines, colorProfile };
+  },
+  async extractRich(file, onProgress) {
+    if (typeof pdfjsLib === "undefined") throw new Error("PDF engine failed to load. Check your internet connection.");
+    const buf = await file.arrayBuffer();
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    const numPages = pdf.numPages;
+    const allLines = [], pages = [], errors = [];
+    let failedPages = 0, ocrPages = 0, ocrWorker = null;
+
+    try {
+      for (let i = 1; i <= numPages; i++) {
+        const pageLines = [];
+        let colorProfile = null;
+        try {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          const rawTextLen = content.items.map((it) => it.str).join("").replace(/\s+/g, "").length;
+          if (rawTextLen < 20) {
+            if (typeof Tesseract === "undefined") throw new Error("OCR engine failed to load.");
+            if (!ocrWorker) {
+              if (onProgress) onProgress(i, numPages, "Loading OCR engine\u2026");
+              ocrWorker = await Tesseract.createWorker("eng");
+            }
+            if (onProgress) onProgress(i, numPages, "OCR reading page " + i + " of " + numPages + "\u2026");
+            const ocrRes = await this.ocrPage(page, ocrWorker);
+            pageLines.push(...ocrRes.lines);
+            colorProfile = ocrRes.colorProfile;
+            ocrPages++;
+          } else {
+            const viewport = page.getViewport({ scale: 1.0 });
+            const pageH = viewport.height || 1;
+            let boldOf = () => false;
+            try {
+              await page.getOperatorList();
+              const commonObjs = page.commonObjs;
+              const cache = {};
+              boldOf = (fontName) => {
+                if (cache[fontName] !== undefined) return cache[fontName];
+                let bold = false;
+                try {
+                  if (commonObjs && commonObjs.has && commonObjs.has(fontName)) {
+                    const fontObj = commonObjs.get(fontName);
+                    const name = ((fontObj && (fontObj.name || fontObj.fallbackName)) || "") + "";
+                    bold = /bold|black|heavy|semibold|extrabold/i.test(name);
+                  }
+                } catch (e) {}
+                cache[fontName] = bold;
+                return bold;
+              };
+            } catch (e) {}
+            const items = content.items.map((it) => ({
+              str: it.str, x: it.transform[4], y: it.transform[5],
+              h: Math.abs(it.height || it.transform[3] || 12), bold: boldOf(it.fontName),
+            }));
+            items.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+            const lines = [];
+            let currentLine = [], lastY = null;
+            for (const it of items) {
+              if (lastY === null || Math.abs(it.y - lastY) > 3) { if (currentLine.length) lines.push(currentLine); currentLine = [it]; lastY = it.y; }
+              else currentLine.push(it);
+            }
+            if (currentLine.length) lines.push(currentLine);
+            for (const line of lines) {
+              const sorted = line.slice().sort((a, b) => a.x - b.x);
+              const avgY = sorted.reduce((acc, t) => acc + t.y, 0) / sorted.length;
+              const maxH = Math.max(...sorted.map((t) => t.h));
+              pageLines.push({
+                text: sorted.map((t) => t.str).join(" "),
+                tokens: sorted.map((t) => ({ text: t.str, bold: t.bold })),
+                yTop: Math.max(0, Math.min(1, (pageH - (avgY + maxH)) / pageH)),
+                yBot: Math.max(0, Math.min(1, (pageH - avgY) / pageH)),
+              });
+            }
+            if (pageLines.length <= 25 && !pageLines.some((l) => /\banswer\s*:/i.test(l.text))) {
+              try {
+                const canvas = await this.renderToCanvas(page, 0.5);
+                colorProfile = computeColorProfile(canvas);
+                canvas.width = 0; canvas.height = 0;
+              } catch (e) {}
+            }
+          }
+        } catch (err) {
+          failedPages++;
+          errors.push("Page " + i + ": " + ((err && err.message) || "could not be read"));
+        }
+        pages.push({ pageNum: i, lines: pageLines, colorProfile });
+        allLines.push(...pageLines);
+        if (onProgress) onProgress(i, numPages, null);
+      }
+    } finally {
+      if (ocrWorker) { try { await ocrWorker.terminate(); } catch (e) {} }
+    }
+    return { allLines, pages, numPages, failedPages, ocrPages, errors };
+  },
+};
+function linesFromPlainText(text) {
+  return (text || "").split("\n").map((line) => ({ text: line, tokens: [{ text: line, bold: false }], yTop: 0, yBot: 0 }));
+}
+
+// ---------- Answer Detection ----------
+function boldFractionInRange(offsets, start, end) {
+  let boldLen = 0, totalLen = 0;
+  for (const o of offsets) {
+    const s = Math.max(o.start, start), e = Math.min(o.end, end);
+    if (e > s) { totalLen += (e - s); if (o.bold) boldLen += (e - s); }
+  }
+  return totalLen > 0 ? boldLen / totalLen : 0;
+}
+function detectAnswerFromBold(fracs) {
+  const boldIdx = [];
+  fracs.forEach((f, i) => { if (f > 0.6) boldIdx.push(i); });
+  if (boldIdx.length === 1) return { correct: boldIdx[0], confidence: Math.round(fracs[boldIdx[0]] * 100), needsReview: false };
+  return { correct: null, confidence: 0, needsReview: true };
+}
+function matchExplicitAnswer(answerText, choices) {
+  if (!answerText) return null;
+  const trimmed = answerText.trim();
+  const letterMatch = trimmed.match(/^([A-Da-d])[\.\)]?$/);
+  if (letterMatch) {
+    const idx = "ABCD".indexOf(letterMatch[1].toUpperCase());
+    if (idx < choices.length) return { correct: idx, confidence: 100, needsReview: false };
+  }
+  const normAns = normalizeForMatch(trimmed);
+  if (!normAns) return null;
+  const normChoices = choices.map(normalizeForMatch);
+  const exactIdx = normChoices.findIndex((c) => c && c === normAns);
+  if (exactIdx !== -1) return { correct: exactIdx, confidence: 100, needsReview: false };
+  let bestIdx = -1, bestScore = 0, secondBest = 0;
+  const ansWords = new Set(normAns.split(" ").filter(Boolean));
+  normChoices.forEach((c, i) => {
+    if (!c) return;
+    let score = 0;
+    if (c.includes(normAns) || normAns.includes(c)) score = 0.75 + 0.25 * (Math.min(c.length, normAns.length) / Math.max(c.length, normAns.length));
+    else {
+      const cWords = new Set(c.split(" ").filter(Boolean));
+      let overlap = 0;
+      ansWords.forEach((w) => { if (cWords.has(w)) overlap++; });
+      score = overlap / Math.max(ansWords.size, cWords.size, 1);
+    }
+    if (score > bestScore) { secondBest = bestScore; bestScore = score; bestIdx = i; }
+    else if (score > secondBest) { secondBest = score; }
+  });
+  if (bestIdx !== -1 && bestScore >= 0.6 && bestScore - secondBest >= 0.15) return { correct: bestIdx, confidence: Math.round(bestScore * 100), needsReview: false };
+  return null;
+}
+
+// ---------- QuestionParser ----------
+const QuestionParser = {
+  isNoiseLine(t) {
+    if (!t) return true;
+    if (/^INSTRUCTION\s*:/i.test(t) || /STRICTLY NO ERASURES/i.test(t) || /Use pencil No/i.test(t)) return true;
+    if (/^v[il1]ew\s*answer$/i.test(t) || /^[☐☑✔✓○◯●•\.\-\s|]+$/.test(t)) return true;
+    return false;
+  },
+  isHeaderLine(t) {
+    if (!t || t.length > 70 || /^\d+[\.\)]/.test(t)) return false;
+    const letters = t.replace(/[^A-Za-z]/g, "");
+    if (letters.length < 3) return false;
+    return t.replace(/[^A-Z]/g, "").length / letters.length > 0.85;
+  },
+  cleanOcrChoiceChars(s) {
+    return (s || "").replace(/(^|\s)\u0391([\.\)])/g, "$1A$2").replace(/(^|\s)\u0392([\.\)])/g, "$1B$2").replace(/(^|\n)\s*[IJ]D\s+/g, "$1D. ").replace(/(^|\n)\s*JB\)?\s+/g, "$1B. ");
+  },
+  cleanStemPrefix(s) {
+    return (s || "").replace(/^\d{1,5}\s*Q[\.\)]*\s*/i, "").replace(/^[☐Q][\.\)]+\s*/i, "").replace(/^\d{1,5}[\.\)]\s*/, "").replace(/^\d{1,3}\s+(?=[A-Z])/, "").trim();
+  },
+  cleanChoiceText(s) {
+    return (s || "").replace(/^[☐☑✔✓○◯●•]+\s*/g, "").replace(/^[A-Da-d][\.\)]\s*/, "").replace(/^[☐☑✔✓○◯●•]+\s*/g, "").replace(/^O\s+(?=[A-Za-z0-9\$\(\-])/i, "").replace(/\s+\d{1,2}$/, "").replace(/\s+/g, " ").trim();
+  },
+  extractFromBlock(rawText, offsets, qNum, category) {
+    let raw = this.cleanOcrChoiceChars(rawText).trim();
+    if (!raw) return null;
+    let explanation = "";
+    const ratSplit = raw.match(/\brationale\s*[:\-]\s*([\s\S]+)$/i);
+    if (ratSplit) { explanation = ratSplit[1].trim(); raw = raw.slice(0, ratSplit.index).trim(); }
+    let explicitAnswer = null;
+    const ansSplit = raw.match(/(?:\bv[il1]ew\s*answer\b\s*)?(?:\banswer\s*[:\-]\s*)([\s\S]+)$/i);
+    if (ansSplit) { explicitAnswer = ansSplit[1].trim(); raw = raw.slice(0, ansSplit.index).trim(); }
+    else { const viewSplit = raw.match(/\bv[il1]ew\s*answer\b/i); if (viewSplit) raw = raw.slice(0, viewSplit.index).trim(); }
+
+    const choiceRegex = /(?:^|[\s\n])(?:\d{1,2}\s+)?[☐☑✔✓]?\s*([a-dA-D])[\.\)]\s*/g;
+    const allMarkers = [];
+    let m;
+    while ((m = choiceRegex.exec(raw)) !== null) allMarkers.push({ letter: m[1].toUpperCase(), index: m.index, end: choiceRegex.lastIndex, full: m[0] });
+    const target = ["A", "B", "C", "D"];
+    let seq = null;
+    for (let startIdx = 0; startIdx < allMarkers.length; startIdx++) {
+      if (allMarkers[startIdx].letter !== "A") continue;
+      const candidate = [allMarkers[startIdx]];
+      for (let j = startIdx + 1; j < allMarkers.length && candidate.length < 4; j++) {
+        if (allMarkers[j].letter === target[candidate.length]) candidate.push(allMarkers[j]);
+      }
+      if (candidate.length === 4) { seq = candidate; break; }
+    }
+    if (!seq) return null;
+
+    const stem = this.cleanStemPrefix(raw.slice(0, seq[0].index));
+    const choiceTexts = [], choiceFracs = [], checkedIdx = [];
+    for (let i = 0; i < 4; i++) {
+      const start = seq[i].end, end = i < 3 ? seq[i + 1].index : raw.length;
+      const rawChoice = raw.slice(start, end);
+      if (/[☑✔✓]/.test(seq[i].full) || /[☑✔✓]/.test(rawChoice)) checkedIdx.push(i);
+      choiceTexts.push(this.cleanChoiceText(rawChoice));
+      choiceFracs.push(offsets ? boldFractionInRange(offsets, start, end) : 0);
+    }
+    if (stem.length < 6 || !choiceTexts.every((c) => c.length >= 1)) return null;
+
+    let det = matchExplicitAnswer(explicitAnswer, choiceTexts);
+    if (!det && checkedIdx.length === 1) det = { correct: checkedIdx[0], confidence: 100, needsReview: false };
+    if (!det) det = detectAnswerFromBold(choiceFracs);
+    return {
+      id: newId("q"), number: qNum != null ? parseInt(qNum, 10) || null : null, category: category || "General",
+      question: stem, choices: choiceTexts, correct: det.correct, confidence: det.confidence, needsReview: det.needsReview,
+      explanation, bookmarked: false, createdAt: new Date().toISOString(),
+    };
+  },
+  extractFromPageLayout(page) {
+    let qNum = page.pageNum, explanation = "";
+    const lines = [];
+    for (const ln of page.lines) {
+      const t = (ln.text || "").trim();
+      if (!t || this.isNoiseLine(t)) continue;
+      const ratMatch = t.match(/^rationale\s*[:\-]\s*(.+)$/i);
+      if (ratMatch) { explanation = ratMatch[1].trim(); continue; }
+      if (/^\d{1,3}$/.test(t) && lines.length === 0) { qNum = parseInt(t, 10); continue; }
+      lines.push(ln);
+    }
+    if (lines.length < 3) return null;
+    const heights = lines.map((l) => Math.max(0.01, (l.yBot - l.yTop))).sort((a, b) => a - b);
+    const gapThresh = Math.max(0.016, (heights[Math.floor(heights.length / 2)] || 0.035) * 0.65);
+    const blocks = [];
+    let cur = null;
+    for (const ln of lines) {
+      const t = ln.text.trim();
+      const startsChoice = /^[☐☑✔✓○◯]\s*/.test(t) || /^[A-Da-d][\.\)]\s+/.test(t);
+      if (!cur || (ln.yTop - cur.yBot > gapThresh) || (startsChoice && cur.lines.length >= 1)) {
+        if (cur) blocks.push(cur);
+        cur = { lines: [ln], yTop: ln.yTop, yBot: ln.yBot };
+      } else { cur.lines.push(ln); cur.yBot = Math.max(cur.yBot, ln.yBot); }
+    }
+    if (cur) blocks.push(cur);
+    if (blocks.length < 3 || blocks.length > 5) return null;
+
+    const stemRaw = blocks[0].lines.map((l) => l.text.trim()).join(" ");
+    const numMatch = stemRaw.match(/^(\d{1,4})\s*(?:Q[\.\)]*|[\.\)])/i);
+    if (numMatch) qNum = parseInt(numMatch[1], 10);
+    const stem = this.cleanStemPrefix(stemRaw);
+    if (stem.length < 6) return null;
+
+    const choices = [], choiceBands = [], checkedIdx = [];
+    for (let i = 1; i < blocks.length; i++) {
+      const rawC = blocks[i].lines.map((l) => l.text.trim()).join(" ");
+      if (/[☑✔✓]/.test(rawC)) checkedIdx.push(i - 1);
+      const cleanC = this.cleanChoiceText(rawC);
+      if (!cleanC) return null;
+      choices.push(cleanC);
+      choiceBands.push({ yTop: blocks[i].yTop, yBot: blocks[i].yBot });
+    }
+    let det = checkedIdx.length === 1 ? { correct: checkedIdx[0], confidence: 100, needsReview: false } : null;
+    if (!det && page.colorProfile) det = detectAnswerFromColorProfile(page.colorProfile, choiceBands);
+    if (!det) det = { correct: null, confidence: 0, needsReview: true };
+    return {
+      id: newId("q"), number: qNum, category: "General", question: stem, choices,
+      correct: det.correct, confidence: det.confidence, needsReview: det.needsReview,
+      explanation, bookmarked: false, createdAt: new Date().toISOString(),
+    };
+  },
+  parsePages(pages) {
+    const questions = [];
+    let skippedBlocks = 0;
+    for (const p of pages) {
+      if (!p.lines || !p.lines.length) continue;
+      let qNum = p.pageNum;
+      const cleanedLines = [];
+      for (const line of p.lines) {
+        const t = (line.text || "").trim();
+        if (!t || this.isNoiseLine(t)) continue;
+        if (/^\d{1,3}$/.test(t)) { if (cleanedLines.length === 0) qNum = parseInt(t, 10); continue; }
+        cleanedLines.push(t);
+      }
+      if (!cleanedLines.length) continue;
+      let q = this.extractFromBlock(cleanedLines.join("\n"), null, qNum, "General");
+      if (q && q.correct === null && p.colorProfile) {
+        const layoutQ = this.extractFromPageLayout(p);
+        if (layoutQ && layoutQ.correct !== null && layoutQ.choices.length === q.choices.length) {
+          q.correct = layoutQ.correct; q.confidence = layoutQ.confidence; q.needsReview = false;
+        }
+      }
+      if (!q) q = this.extractFromPageLayout(p);
+      if (q) questions.push(q); else skippedBlocks++;
+    }
+    return { questions, skippedBlocks };
+  },
+  parse(allLines, pages) {
+    let currentCategory = "General", currentSet = "", currentQNum = null, bufferTokens = [], skippedBlocks = 0;
+    const questions = [], self = this;
+    function flush() {
+      if (currentQNum === null || !bufferTokens.length) { bufferTokens = []; return; }
+      let raw = ""; const offsets = [];
+      for (const tok of bufferTokens) {
+        if (!tok.text) continue;
+        if (raw.length > 0) raw += " ";
+        const start = raw.length; raw += tok.text;
+        offsets.push({ start, end: raw.length, bold: tok.bold });
+      }
+      bufferTokens = [];
+      const q = self.extractFromBlock(raw, offsets, currentQNum, currentCategory + (currentSet ? " \u2013 " + currentSet : ""));
+      if (q) questions.push(q); else skippedBlocks++;
+    }
+    for (const line of allLines) {
+      const t = (line.text || "").trim();
+      if (self.isNoiseLine(t)) continue;
+      const numMatch = t.match(/^(\d{1,5})[\.\)]\s+(.*)$/);
+      if (numMatch && numMatch[2].trim().length > 0) { flush(); currentQNum = numMatch[1]; bufferTokens = line.tokens.slice(); continue; }
+      if (self.isHeaderLine(t)) {
+        flush(); currentQNum = null;
+        if (/^SET\s+[A-Z]\b/i.test(t)) currentSet = t.toUpperCase().replace(/\s+/g, " ").trim();
+        else { currentCategory = t.replace(/\s+/g, " ").trim(); currentSet = ""; }
+        continue;
+      }
+      bufferTokens.push(...line.tokens);
+    }
+    flush();
+    if (pages && pages.length) {
+      const pageRes = this.parsePages(pages);
+      if (pageRes.questions.length > questions.length) return pageRes;
+    }
+    return { questions, skippedBlocks };
+  },
+};
+
+// ---------- JSON / CSV Import ----------
+function normalizeJsonItem(item) {
+  if (!item || !item.question) return null;
+  const rawChoices = item.choices || [item.a, item.b, item.c, item.d].filter((x) => x !== undefined);
+  if (!rawChoices || rawChoices.length < 2) return null;
+  let correct = null;
+  if (typeof item.correct === "number") correct = item.correct;
+  else if (typeof item.correct === "string" && item.correct.trim()) {
+    const idxOf = "ABCD".indexOf(item.correct.trim().toUpperCase());
+    correct = idxOf === -1 ? null : idxOf;
+  }
+  return {
+    id: newId("imp"), number: item.number || null, category: item.category || "Imported",
+    question: String(item.question).trim(), choices: rawChoices.slice(0, 4).map(String),
+    correct, confidence: correct !== null ? 100 : 0, needsReview: correct === null,
+    explanation: item.explanation || "", bookmarked: false, createdAt: new Date().toISOString(),
+  };
+}
+function parseCsvSimple(text) {
+  const lines = text.split(/\r\n|\n/).filter((l) => l.trim().length > 0);
+  if (!lines.length) return [];
+  const parseLine = (line) => {
+    const out = []; let cur = "", inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (inQuotes) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else inQuotes = false; } else cur += c; }
+      else { if (c === '"') inQuotes = true; else if (c === ",") { out.push(cur); cur = ""; } else cur += c; }
+    }
+    out.push(cur); return out;
+  };
+  const header = parseLine(lines[0]).map((h) => h.trim().toLowerCase());
+  return lines.slice(1).map((ln) => {
+    const cells = parseLine(ln), row = {};
+    header.forEach((h, idx) => { row[h] = (cells[idx] || "").trim(); });
+    return row;
+  });
+}
+function normalizeCsvRow(row) {
+  if (!row.question) return null;
+  const choices = [row.a, row.b, row.c, row.d].filter((x) => x !== undefined && x !== "");
+  if (choices.length < 2) return null;
+  let correct = "ABCD".indexOf((row.correct || "").toString().trim().toUpperCase());
+  if (correct === -1) correct = null;
+  return {
+    id: newId("imp"), number: row.number ? parseInt(row.number, 10) : null, category: row.category || "Imported",
+    question: String(row.question).trim(), choices, correct, confidence: correct !== null ? 100 : 0, needsReview: correct === null,
+    explanation: row.explanation || "", bookmarked: false, createdAt: new Date().toISOString(),
+  };
+}
+function detectFormat(text) {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return "empty";
+  try { if (Array.isArray(JSON.parse(trimmed))) return "json"; } catch (e) {}
+  const firstLine = trimmed.split("\n")[0].toLowerCase();
+  if (firstLine.includes("question") && firstLine.includes(",")) return "csv";
+  return "text";
+}
+
+function applySourceFile(questions, filename) { questions.forEach((q) => { q.sourceFile = filename; }); return questions; }
+const ImportPipeline = {
+  async fromPdf(file, onProgress) {
+    const { allLines, pages, numPages, failedPages, ocrPages, errors } = await PDFParser.extractRich(file, onProgress);
+    let { questions, skippedBlocks } = QuestionParser.parse(allLines, pages);
+    return { questions: applySourceFile(questions, file.name), skippedBlocks, numPages, failedPages, ocrPages, errors };
+  },
+  fromText(text, filename = "Pasted Text") {
+    const format = detectFormat(text);
+    if (format === "json") {
+      try { return { questions: applySourceFile(JSON.parse(text).map(normalizeJsonItem).filter(Boolean), filename), skippedBlocks: 0, numPages: null, failedPages: 0, ocrPages: 0, errors: [] }; }
+      catch (e) { return { questions: [], skippedBlocks: 0, numPages: null, failedPages: 0, ocrPages: 0, errors: ["Invalid JSON: " + e.message] }; }
+    }
+    if (format === "csv") return { questions: applySourceFile(parseCsvSimple(text).map(normalizeCsvRow).filter(Boolean), filename), skippedBlocks: 0, numPages: null, failedPages: 0, ocrPages: 0, errors: [] };
+    let { questions, skippedBlocks } = QuestionParser.parse(linesFromPlainText(text), null);
+    return { questions: applySourceFile(questions, filename), skippedBlocks, numPages: null, failedPages: 0, ocrPages: 0, errors: [] };
+  },
+};
+function commitQuestions(parsed) {
+  const existingByText = new Map(state.bank.map((q) => [normalizeText(q.question) + "::" + (q.sourceFile || "Unknown Source"), q]));
+  let added = 0, backfilled = 0, skippedDupe = 0;
+  parsed.forEach((q) => {
+    const key = normalizeText(q.question) + "::" + (q.sourceFile || "Unknown Source");
+    const existing = existingByText.get(key);
+    if (existing) {
+      if ((existing.correct === null || existing.correct === undefined) && q.correct !== null && q.correct !== undefined) {
+        existing.correct = q.correct; existing.confidence = q.confidence; existing.needsReview = q.needsReview;
+        if (q.explanation) existing.explanation = q.explanation;
+        backfilled++;
+      } else skippedDupe++;
+    } else { state.bank.push(q); existingByText.set(key, q); added++; }
+  });
+  persistBank();
+  return { added, backfilled, skippedDupe };
+}
+
+// ---------- State ----------
+let state = {
+  loaded: false, theme: "dark", appName: "MATIBAG", bank: [], stats: {},
+  meta: { bestScorePct: 0, currentStreakDays: 0, lastStudyDateISO: null, totalStudySeconds: 0, quizSessions: 0 },
+  screen: "dashboard", session: null, lastRoundResult: null, toast: null,
+  activeFile: "All", importFilename: null,
+  librarySearch: "", libraryFilter: "all", libraryPage: 0,
+  importText: "", importBusy: false, importProgress: null, importSummary: null,
+  pendingImport: null, resetConfirming: false,
+  editor: { filter: "needsReview", search: "" }, editorIndex: 0,
+  debugOpen: false, dbSaveStatus: "idle", importErrors: [],
+  mockExamHistory: {}, mockSubmitConfirming: false,
+};
+let undoStack = [], redoStack = [], toastTimer = null;
+function setToast(msg) {
+  state.toast = msg;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { state.toast = null; render(); }, 4000);
+}
+async function loadAll() {
+  try {
+    const savedSettings = await DB.get("settings", { theme: "dark", appName: "MATIBAG" });
+    state.theme = (savedSettings && savedSettings.theme) || "dark";
+    state.appName = (savedSettings && savedSettings.appName) || "MATIBAG";
+    const bank = await DB.get("bank", []);
+    state.bank = Array.isArray(bank) ? bank : [];
+    const stats = await DB.get("stats", {});
+    state.stats = (stats && typeof stats === "object") ? stats : {};
+    const meta = await DB.get("meta", null);
+    state.meta = (meta && typeof meta === "object") ? meta : { bestScorePct: 0, currentStreakDays: 0, lastStudyDateISO: null, totalStudySeconds: 0, quizSessions: 0 };
+    const mocks = await DB.get("mockExams", {});
+    state.mockExamHistory = (mocks && typeof mocks === "object") ? mocks : {};
+  } catch (e) {
+    console.error("loadAll error", e);
+  } finally {
+    state.activeFile = "All";
+    state.loaded = true;
+    render();
+  }
+}
+
+// ---------- Stats & Quiz Engine ----------
+function computeDashboardStats() {
+  const bank = getActiveBank(), stats = state.stats;
+  const answerable = bank.filter((q) => q.correct !== null && q.correct !== undefined);
+  const attempted = answerable.filter((q) => stats[q.id] && stats[q.id].timesAnswered > 0);
+  const mastered = attempted.filter((q) => stats[q.id].timesWrong === 0).length;
+  const needingReview = attempted.filter((q) => stats[q.id].timesWrong > 0 && accOf(stats, q.id) < 1).length;
+  let sumCorrect = 0, sumAnswered = 0;
+  bank.forEach((q) => { if (stats[q.id]) { sumCorrect += stats[q.id].timesCorrect; sumAnswered += stats[q.id].timesAnswered; } });
+  return {
+    total: bank.length, needKey: bank.length - answerable.length, mastered, needingReview,
+    overallAcc: sumAnswered ? (sumCorrect / sumAnswered) * 100 : null,
+    wrongCount: answerable.filter((q) => ((stats[q.id] && stats[q.id].timesWrong) || 0) > 0).length,
+    hardCount: attempted.length,
+    masteryCount: answerable.filter((q) => !(stats[q.id] && stats[q.id].timesAnswered > 0 && stats[q.id].timesWrong === 0)).length,
+    answerableCount: answerable.length,
+  };
+}
+function getMockExamChunks() {
+  const ordered = getActiveBank().filter((q) => q.correct !== null && q.correct !== undefined);
+  const chunks = [], prefix = state.activeFile === "All" ? "All" : state.activeFile;
+  for (let i = 0; i < ordered.length; i += 100) {
+    const slice = ordered.slice(i, i + 100), examNum = chunks.length + 1;
+    chunks.push({ examId: prefix + "_mock_" + examNum, examNumber: examNum, start: i + 1, end: i + slice.length, count: slice.length, ids: slice.map((q) => q.id) });
+  }
+  return chunks;
+}
+function startMockExam(examId, isShuffled) {
+  const chunk = getMockExamChunks().find((c) => c.examId === examId);
+  if (!chunk || !chunk.ids.length) { setToast("Mock exam not available."); render(); return; }
+  state.session = {
+    mode: "mock", examId: chunk.examId, examNumber: chunk.examNumber, rangeStart: chunk.start, rangeEnd: chunk.end,
+    questionIds: isShuffled ? shuffle(chunk.ids) : chunk.ids.slice(), index: 0, answers: {}, startTime: Date.now(), round: 1, isShuffled,
+  };
+  state.mockSubmitConfirming = false; state.screen = "quiz"; render();
+}
+function startSession(mode, count) {
+  const bank = getActiveBank(), stats = state.stats;
+  const answerable = bank.filter((q) => q.correct !== null && q.correct !== undefined);
+  let ids = [];
+  if (mode === "normal" || mode === "random") ids = shuffle(answerable).slice(0, count || answerable.length).map((q) => q.id);
+  else if (mode === "wrong") ids = shuffle(answerable.filter((q) => ((stats[q.id] && stats[q.id].timesWrong) || 0) > 0)).map((q) => q.id);
+  else if (mode === "hard") ids = answerable.filter((q) => stats[q.id] && stats[q.id].timesAnswered > 0).sort((a, b) => accOf(stats, a.id) - accOf(stats, b.id)).slice(0, 20).map((q) => q.id);
+  else if (mode === "mastery") ids = shuffle(answerable.filter((q) => !(stats[q.id] && stats[q.id].timesAnswered > 0 && stats[q.id].timesWrong === 0))).map((q) => q.id);
+  if (!ids.length) { setToast("No questions available for this mode yet."); render(); return; }
+  state.session = { mode, questionIds: ids, index: 0, answers: {}, startTime: Date.now(), round: 1 };
+  state.screen = "quiz"; render();
+}
+function finishRound() {
+  const session = state.session;
+  if (!session) return;
+  const qids = session.questionIds, wrongIds = [];
+  let correctCount = 0;
+  qids.forEach((qid) => {
+    const q = state.bank.find((b) => b.id === qid);
+    if (!q) return;
+    const ans = session.answers[qid], wasAnswered = ans !== undefined, isCorrect = wasAnswered && ans === q.correct;
+    if (isCorrect) correctCount++; else wrongIds.push(qid);
+    const prev = state.stats[qid] || { timesAnswered: 0, timesCorrect: 0, timesWrong: 0, lastAnswered: null };
+    state.stats[qid] = {
+      timesAnswered: prev.timesAnswered + (wasAnswered ? 1 : 0),
+      timesCorrect: prev.timesCorrect + (isCorrect ? 1 : 0),
+      timesWrong: prev.timesWrong + (wasAnswered && !isCorrect ? 1 : 0),
+      lastAnswered: new Date().toISOString(),
+    };
+  });
+  persistStats();
+  const pct = Math.round((correctCount / qids.length) * 100);
+  const elapsedSec = Math.round((Date.now() - session.startTime) / 1000);
+  const today = new Date().toISOString().slice(0, 10);
+  if (state.meta.lastStudyDateISO !== today) {
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    state.meta.currentStreakDays = state.meta.lastStudyDateISO === yesterday ? (state.meta.currentStreakDays || 0) + 1 : 1;
+  }
+  if (session.round === 1) state.meta.bestScorePct = Math.max(state.meta.bestScorePct || 0, pct);
+  state.meta.lastStudyDateISO = today;
+  state.meta.totalStudySeconds = (state.meta.totalStudySeconds || 0) + elapsedSec;
+  state.meta.quizSessions = (state.meta.quizSessions || 0) + 1;
+  persistMeta();
+  if (session.mode === "mock" && session.round === 1) {
+    const prev = state.mockExamHistory[session.examId] || { bestPct: 0, attempts: 0 };
+    state.mockExamHistory[session.examId] = { bestPct: Math.max(prev.bestPct || 0, pct), lastPct: pct, attempts: (prev.attempts || 0) + 1, lastTakenISO: new Date().toISOString() };
+    persistMockExams();
+  }
+  state.lastRoundResult = {
+    qids, wrongIds, answers: Object.assign({}, session.answers), correctCount, total: qids.length, pct, elapsedSec,
+    round: session.round, mode: session.mode, examId: session.examId, examNumber: session.examNumber, rangeStart: session.rangeStart, rangeEnd: session.rangeEnd,
+  };
+  state.screen = "results"; render();
+}
+function attemptFinishQuiz() {
+  const s = state.session;
+  if (!s) return;
+  if (s.mode === "mock" && (s.questionIds.length - Object.keys(s.answers).length) > 0 && !state.mockSubmitConfirming) {
+    state.mockSubmitConfirming = true; render(); return;
+  }
+  state.mockSubmitConfirming = false; finishRound();
+}
+function startRepeatRound() {
+  const r = state.lastRoundResult;
+  state.session = { mode: "wrong", questionIds: shuffle(r.wrongIds), index: 0, answers: {}, startTime: Date.now(), round: r.round + 1 };
+  state.screen = "quiz"; render();
+}
+
+// ---------- Editor ----------
+function editorList() {
+  const search = (state.editor.search || "").trim().toLowerCase();
+  return getActiveBank().filter((q) => {
+    const matchesFilter = state.editor.filter === "all" ? true : (q.correct === null || q.correct === undefined || q.needsReview);
+    return matchesFilter && (!search || q.question.toLowerCase().includes(search) || (q.number != null && String(q.number).includes(search)));
+  });
+}
+function editorSetAnswer(qid, idx) {
+  const q = state.bank.find((b) => b.id === qid);
+  if (!q || q.correct === idx || idx >= q.choices.length) return;
+  undoStack.push({ qid, prev: q.correct, next: idx }); redoStack = [];
+  q.correct = idx; q.needsReview = false; q.confidence = 100;
+  persistBank(); render();
+}
+function editorClearAnswer(qid) {
+  const q = state.bank.find((b) => b.id === qid);
+  if (!q || q.correct === null || q.correct === undefined) return;
+  undoStack.push({ qid, prev: q.correct, next: null }); redoStack = [];
+  q.correct = null; q.needsReview = true;
+  persistBank(); render();
+}
+function editorUndo() {
+  if (!undoStack.length) return;
+  const act = undoStack.pop(), q = state.bank.find((b) => b.id === act.qid);
+  if (q) { redoStack.push(act); q.correct = act.prev; q.needsReview = act.prev === null || act.prev === undefined; persistBank(); }
+  render();
+}
+function editorRedo() {
+  if (!redoStack.length) return;
+  const act = redoStack.pop(), q = state.bank.find((b) => b.id === act.qid);
+  if (q) { undoStack.push(act); q.correct = act.next; q.needsReview = act.next === null || act.next === undefined; persistBank(); }
+  render();
+}
+
+// ---------- Icons ----------
+function iconHome() { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'; }
+function iconBook() { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>'; }
+function iconUpload() { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>'; }
+function iconWarn() { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.7 18-9-15.5a1.9 1.9 0 0 0-3.4 0l-9 15.5A1.9 1.9 0 0 0 2 21h20a1.9 1.9 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'; }
+function iconSun() { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'; }
+function iconMoon() { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>'; }
+function iconCheck() { return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>'; }
+function iconX() { return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>'; }
+function iconSearch() { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>'; }
+function iconBookmark(filled) { return filled ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3a1 1 0 0 0-1 1v17l7-4 7 4V4a1 1 0 0 0-1-1Z"/></svg>' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3a1 1 0 0 0-1 1v17l7-4 7 4V4a1 1 0 0 0-1-1Z"/></svg>'; }
+function iconSparkle() { return '<svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.6L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.4Z"/><path d="M19 14l.9 2.4L22 17l-2.1.7L19 20l-.9-2.3L16 17l2.1-.6Z"/></svg>'; }
+function iconEdit() { return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>'; }
+
+// ---------- Render ----------
+const root = document.getElementById("root");
+function render() {
+  try {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    document.title = (state.appName || "MATIBAG") + " — Question Bank Drill";
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", state.theme === "dark" ? "#0D0F12" : "#F4F5F7");
+    if (!state.loaded) { root.innerHTML = '<div class="app-shell center"><span class="dim">Loading your progress\u2026</span></div>'; return; }
+
+    let body = "";
+    if (state.screen === "dashboard") body = renderDashboard();
+    else if (state.screen === "quiz" && state.session) body = renderQuiz();
+    else if (state.screen === "results" && state.lastRoundResult) body = renderResults();
+    else if (state.screen === "review" && state.lastRoundResult) body = renderReview();
+    else if (state.screen === "import") body = renderImport();
+    else if (state.screen === "importPreview" && state.pendingImport) body = renderImportPreview();
+    else if (state.screen === "editor") body = renderEditor();
+    else if (state.screen === "library") body = renderLibrary();
+    else body = renderDashboard();
+
+    const showBottomNav = state.screen !== "quiz";
+    root.innerHTML =
+      '<div class="app-shell">' +
+        renderHeader() +
+        '<main class="wrap">' + body + "</main>" +
+        (showBottomNav ? renderBottomNav() : "") +
+        (state.toast ? '<div class="toast">' + escapeHtml(state.toast) + "</div>" : "") +
+        (state.debugOpen ? renderDebugPanel() : "") +
+      "</div>";
+  } catch (err) {
+    console.error("render error", err);
+    root.innerHTML = '<div style="padding:24px;color:#EF5350;font-family:monospace;">Render error: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>';
+  }
+}
+
+function renderHeader() {
+  const needKey = getActiveBank().filter((q) => q.correct === null || q.correct === undefined).length;
+  const initial = (state.appName || "M").trim().charAt(0).toUpperCase();
+  return (
+    '<header class="topbar"><div class="topbar-inner">' +
+      '<div class="row gap2">' +
+        '<button data-action="nav" data-screen="dashboard" class="row gap2" style="background:none;border:none;padding:0;">' +
+          '<span class="brand-mark display">' + escapeHtml(initial) + '</span>' +
+          '<span class="display txt" style="font-size:24px;font-weight:800;">' + escapeHtml(state.appName) + "</span>" +
+        "</button>" +
+        '<button data-action="rename-app" class="dim" style="background:none;border:none;padding:4px;" title="Rename Subject">' + iconEdit() + "</button>" +
+      "</div>" +
+      '<div class="desktop-nav">' +
+        '<button data-action="nav" data-screen="dashboard" class="nav-pill ' + (state.screen === "dashboard" ? "active" : "") + '">' + iconHome() + "<span>Home</span></button>" +
+        '<button data-action="nav" data-screen="library" class="nav-pill ' + (state.screen === "library" ? "active" : "") + '">' + iconBook() + "<span>Library</span></button>" +
+        '<button data-action="nav" data-screen="import" class="nav-pill ' + (state.screen === "import" || state.screen === "importPreview" ? "active" : "") + '">' + iconUpload() + "<span>Import</span></button>" +
+        '<button data-action="nav" data-screen="editor" class="nav-pill ' + (state.screen === "editor" ? "active" : "") + '">' + iconWarn() + "<span>Editor</span>" + (needKey > 0 ? '<span class="badge">' + needKey + "</span>" : "") + "</button>" +
+        '<button data-action="toggle-theme" class="icon-btn" title="Toggle theme">' + (state.theme === "dark" ? iconSun() : iconMoon()) + "</button>" +
+      "</div>" +
+    "</div></header>"
+  );
+}
+
+function renderBottomNav() {
+  const needKey = getActiveBank().filter((q) => q.correct === null || q.correct === undefined).length;
+  return (
+    '<nav class="bottom-nav"><div class="bottom-nav-inner">' +
+      '<button data-action="nav" data-screen="dashboard" class="bnav-btn ' + (state.screen === "dashboard" ? "active" : "") + '">' + iconHome() + "<span>Home</span></button>" +
+      '<button data-action="nav" data-screen="library" class="bnav-btn ' + (state.screen === "library" ? "active" : "") + '">' + iconBook() + "<span>Library</span></button>" +
+      '<button data-action="nav" data-screen="import" class="bnav-btn ' + (state.screen === "import" || state.screen === "importPreview" ? "active" : "") + '">' + iconUpload() + "<span>Import</span></button>" +
+      '<button data-action="nav" data-screen="editor" class="bnav-btn ' + (state.screen === "editor" ? "active" : "") + '">' + iconWarn() + "<span>Editor</span>" + (needKey > 0 ? '<span class="bnav-badge">' + needKey + "</span>" : "") + "</button>" +
+    "</div></nav>"
+  );
+}
+
+function renderGauge(value) {
+  const hasValue = value !== null && value !== undefined;
+  const pct = hasValue ? Math.max(0, Math.min(100, value)) : 0;
+  const cx = 100, cy = 100, r = 80, tw = 13;
+  const needle = polarPoint(cx, cy, r - 20, pct);
+  const opacity = hasValue ? 1 : 0.25;
+  return (
+    '<div class="col center">' +
+      '<svg viewBox="0 0 200 112" style="width:100%;max-width:190px;">' +
+        '<path d="' + arcPath(cx, cy, r, 0, 40) + '" stroke="var(--gauge-bad)" stroke-width="' + tw + '" fill="none" stroke-linecap="round" opacity="' + opacity + '"/>' +
+        '<path d="' + arcPath(cx, cy, r, 40, 70) + '" stroke="var(--gauge-warn)" stroke-width="' + tw + '" fill="none" stroke-linecap="round" opacity="' + opacity + '"/>' +
+        '<path d="' + arcPath(cx, cy, r, 70, 100) + '" stroke="var(--gauge-good)" stroke-width="' + tw + '" fill="none" stroke-linecap="round" opacity="' + opacity + '"/>' +
+        (hasValue ? '<line x1="' + cx + '" y1="' + cy + '" x2="' + needle.x + '" y2="' + needle.y + '" stroke="var(--text)" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="6" fill="var(--text)"/>' : "") +
+      "</svg>" +
+      '<div class="mono txt" style="font-size:28px;font-weight:700;margin-top:-8px;">' + (hasValue ? Math.round(pct) + "%" : "\u2014") + "</div>" +
+      '<div class="dim" style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-top:2px;">Accuracy</div>' +
+    "</div>"
+  );
+}
+function statCard(label, value) {
+  return '<div class="panel-flat col gap1" style="padding:14px;"><div class="dim" style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">' + escapeHtml(label) + '</div><div class="mono txt stat-value">' + escapeHtml(String(value)) + "</div></div>";
+}
+function modeCard(id, title, desc, count, withCount, disabled) {
+  const n = state["modeCount_" + id] || 25;
+  const options = [10, 25, 50, 999999];
+  const chips = withCount && !disabled
+    ? '<div class="row gap1 wrapok">' + options.map((o) => '<button data-action="mode-count" data-mode="' + id + '" data-n="' + o + '" class="chip ' + (n === o ? "chip-active" : "") + '">' + (o === 999999 ? "All" : o) + "</button>").join("") + "</div>"
+    : "";
+  return (
+    '<div class="panel col between gap3" style="padding:18px;' + (disabled ? "opacity:.5;" : "") + '">' +
+      '<div class="col gap1"><div class="txt" style="font-weight:700;font-size:15px;">' + escapeHtml(title) + '</div><div class="dim" style="font-size:13px;line-height:1.4;">' + escapeHtml(desc) + "</div></div>" +
+      '<div class="col gap2">' +
+        '<div class="mono dim" style="font-size:12px;">' + count + " available</div>" + chips +
+        '<button data-action="start-mode" data-mode="' + id + '" data-withcount="' + (withCount ? "1" : "0") + '" class="btn-primary" style="width:100%;" ' + (disabled || count === 0 ? "disabled" : "") + ">" + (disabled || count === 0 ? "No questions yet" : "Start") + "</button>" +
+      "</div>" +
+    "</div>"
+  );
+}
+
+function renderMockExamList() {
+  const chunks = getMockExamChunks();
+  if (!chunks.length) return '<div class="panel-flat dim" style="padding:16px;font-size:13px;">No answerable questions in this collection yet.</div>';
+  return chunks.map((c) => {
+    const hist = state.mockExamHistory[c.examId];
+    const status = hist ? "Best " + hist.bestPct + "% \u00b7 " + hist.attempts + " attempt" + (hist.attempts === 1 ? "" : "s") : "Not started";
+    return (
+      '<div class="panel row between gap3 wrapok" style="padding:14px 16px;">' +
+        '<div><div class="txt" style="font-weight:700;font-size:15px;">Mock Exam ' + c.examNumber + "</div>" +
+        '<div class="dim mono" style="font-size:12px;margin-top:2px;">Q' + c.start + "\u2013" + c.end + " \u00b7 " + c.count + " items \u00b7 " + status + "</div></div>" +
+        '<div class="row gap2">' +
+          '<button data-action="start-mock" data-examid="' + escapeHtml(c.examId) + '" data-shuffled="false" class="btn-primary">' + (hist ? "Retake" : "Start") + "</button>" +
+          '<button data-action="start-mock" data-examid="' + escapeHtml(c.examId) + '" data-shuffled="true" class="btn-secondary">Shuffled</button>' +
+        "</div>" +
+      "</div>"
+    );
+  }).join("");
+}
+
+function renderDashboard() {
+  const uniqueFiles = Array.from(new Set(state.bank.map((q) => q.sourceFile || "Unknown Source"))).sort();
+  const s = computeDashboardStats(), m = state.meta;
+  if (state.bank.length === 0) {
+    return (
+      '<div class="panel col center gap3" style="padding:64px 24px;text-align:center;">' +
+        '<div class="brand-mark display" style="width:48px;height:48px;font-size:26px;border-radius:14px;">' + escapeHtml((state.appName || "M").charAt(0).toUpperCase()) + "</div>" +
+        '<div class="display txt" style="font-size:28px;font-weight:800;">Ready to study</div>' +
+        '<div class="dim" style="max-width:440px;font-size:14px;line-height:1.55;">Import a PDF, CSV, JSON, or pasted reviewer. ' + escapeHtml(state.appName) + " automatically runs OCR on scanned pages and detects bold, checkbox, green-highlighted, or orange-text answer keys.</div>" +
+        '<button data-action="nav" data-screen="import" class="btn-primary" style="margin-top:6px;">Import Question Bank</button>' +
+      "</div>"
+    );
+  }
+  const fileSelectorHtml =
+    '<div class="panel row between wrapok gap3" style="padding:12px 16px;margin-bottom:18px;">' +
+      '<div class="row gap2"><span style="color:var(--accent);">' + iconBook() + '</span><span class="txt" style="font-weight:700;font-size:14px;">Collection</span></div>' +
+      '<select data-action="change-active-file" style="flex:1;max-width:360px;min-width:180px;">' +
+        '<option value="All" ' + (state.activeFile === "All" ? "selected" : "") + '>All Uploads (' + state.bank.length + ")</option>" +
+        uniqueFiles.map((f) => '<option value="' + escapeHtml(f) + '" ' + (state.activeFile === f ? "selected" : "") + ">" + escapeHtml(f) + " (" + state.bank.filter((q) => (q.sourceFile || "Unknown Source") === f).length + ")</option>").join("") +
+      "</select>" +
+    "</div>";
+
+  return (
+    fileSelectorHtml +
+    (s.needKey > 0 ? '<div class="banner-warn row between gap3 wrapok" style="margin-bottom:18px;"><span><b>' + s.needKey + "</b> question" + (s.needKey === 1 ? "" : "s") + ' need an answer key before quizzing.</span><button data-action="nav" data-screen="editor" class="linklike" style="font-weight:700;">Open Editor</button></div>' : "") +
+    '<div class="hero-grid">' +
+      '<div class="panel col center" style="padding:20px;">' + renderGauge(s.overallAcc) + "</div>" +
+      '<div class="grid3">' +
+        statCard("Questions", s.total) + statCard("Mastered", s.mastered) + statCard("Review", s.needingReview) +
+        statCard("Best Score", m.bestScorePct ? m.bestScorePct + "%" : "\u2014") + statCard("Streak", (m.currentStreakDays || 0) + "d") + statCard("Study Time", formatDuration(m.totalStudySeconds)) +
+      "</div>" +
+    "</div>" +
+    '<h2 class="display section-title txt">Mock Exams</h2>' +
+    '<div class="dim" style="font-size:13px;margin-bottom:12px;">100-question blocks from your active collection. Take in order or shuffled.</div>' +
+    '<div class="col gap2" style="margin-bottom:28px;">' + renderMockExamList() + "</div>" +
+    '<h2 class="display section-title txt" style="margin-bottom:12px;">Practice Modes</h2>' +
+    '<div class="modecards" style="margin-bottom:32px;">' +
+      modeCard("normal", "Normal Quiz", "Random order, custom length", s.answerableCount, true, false) +
+      modeCard("wrong", "Wrong Answers", "Drill questions you missed", s.wrongCount, false, s.wrongCount === 0) +
+      modeCard("hard", "Hardest 20", "Your lowest-accuracy items", Math.min(20, s.hardCount), false, s.hardCount === 0) +
+      modeCard("random", "Quick Practice", "Random pull from collection", s.answerableCount, true, false) +
+      modeCard("mastery", "Mastery Loop", "Repeat until 100% mastered", s.masteryCount, false, s.masteryCount === 0) +
+    "</div>" +
+    '<div style="padding-top:16px;border-top:1px solid var(--border);font-size:12px;" class="dim">' +
+      (state.resetConfirming
+        ? 'Erase all stats and imported banks? <button data-action="confirm-reset" class="linklike" style="color:var(--bad);font-weight:700;">Yes, reset everything</button> \u00b7 <button data-action="cancel-reset" class="linklike">Cancel</button>'
+        : '<button data-action="ask-reset" class="linklike">Reset all progress</button>') +
+    "</div>"
+  );
+}
+
+function renderQuiz() {
+  const session = state.session, qid = session.questionIds[session.index];
+  const q = state.bank.find((b) => b.id === qid);
+  if (!q) return '<div class="dim">Question missing. <button data-action="quiz-exit" class="linklike">Back to dashboard</button></div>';
+  const isMock = session.mode === "mock", selected = session.answers[qid];
+  const isLast = session.index === session.questionIds.length - 1;
+  const letters = ["A", "B", "C", "D"];
+  const elapsed = Math.floor((Date.now() - session.startTime) / 1000);
+  const answeredCount = Object.keys(session.answers).length, unansweredCount = session.questionIds.length - answeredCount;
+
+  return (
+    (isMock ? '<div class="row between wrapok gap2" style="margin-bottom:10px;"><div class="display txt" style="font-size:20px;font-weight:800;">Mock Exam ' + session.examNumber + (session.isShuffled ? " (Shuffled)" : "") + '</div><div class="dim mono" style="font-size:12px;">Q' + session.rangeStart + "\u2013" + session.rangeEnd + "</div></div>" : "") +
+    '<div class="row between mono dim" style="font-size:13px;margin-bottom:8px;">' +
+      '<button data-action="quiz-exit" class="row gap1 linklike" style="text-decoration:none;">' + iconX() + " Exit</button>" +
+      "<span>" + (!isMock && session.round > 1 ? "Round " + session.round + " \u00b7 " : "") + (session.index + 1) + " / " + session.questionIds.length + "</span>" +
+      "<span>" + formatDuration(elapsed) + "</span>" +
+    "</div>" +
+    '<div class="track"><div class="fill" style="width:' + (((session.index + 1) / session.questionIds.length) * 100) + '%;"></div></div>' +
+    (isMock ? '<div class="dim mono" style="font-size:12px;margin-top:8px;">' + answeredCount + " answered \u00b7 " + unansweredCount + " remaining</div>" : "") +
+    '<div class="panel" style="padding:22px;margin:18px 0;">' +
+      '<div class="mono dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">' + escapeHtml(q.category) + (q.number ? " \u00b7 #" + q.number : "") + "</div>" +
+      '<div class="txt" style="font-size:17px;line-height:1.55;font-weight:500;">' + escapeHtml(q.question) + "</div>" +
+    "</div>" +
+    '<div class="col gap3" style="margin-bottom:22px;">' +
+      q.choices.map((c, i) => '<button data-action="answer" data-qid="' + qid + '" data-idx="' + i + '" class="answer-btn ' + (selected === i ? "answer-selected" : "") + '"><span class="answer-letter mono">' + (letters[i] || (i + 1)) + '</span><span style="flex:1;">' + escapeHtml(c) + "</span></button>").join("") +
+    "</div>" +
+    '<div class="row between gap3">' +
+      '<button data-action="quiz-prev" class="btn-secondary" ' + (session.index === 0 ? "disabled" : "") + ">\u2039 Prev</button>" +
+      (isLast ? '<button data-action="quiz-finish" class="btn-primary">' + (isMock ? "Submit Exam" : "Finish Round") + "</button>" : '<button data-action="quiz-next" class="btn-primary">Next \u203a</button>') +
+    "</div>" +
+    (isMock && state.mockSubmitConfirming ? '<div class="banner-warn row between gap3 wrapok" style="margin-top:16px;"><span><b>' + unansweredCount + "</b> unanswered. Submit anyway?</span><span class="row gap2"><button data-action="quiz-finish" class="btn-primary">Submit</button><button data-action="mock-submit-cancel" class="btn-secondary">Keep going</button></span></div>" : "") +
+    (isMock ? renderQuestionPalette(session) : "") +
+    '<div class="dim" style="text-align:center;font-size:12px;margin-top:18px;">Keys 1\u2013' + q.choices.length + " to answer \u00b7 Enter for next</div>"
+  );
+}
+function renderQuestionPalette(session) {
+  return (
+    '<div class="panel-flat" style="padding:14px;margin-top:18px;">' +
+      '<div class="dim" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">Question Palette</div>' +
+      '<div class="row gap1 wrapok">' +
+        session.questionIds.map((qid, i) => {
+          const answered = session.answers[qid] !== undefined, current = i === session.index;
+          return '<button data-action="palette-jump" data-idx="' + i + '" class="chip ' + (current ? "chip-active" : "") + '" style="' + (current ? "" : answered ? "background:var(--accent);color:#0D0F12;border-color:var(--accent);" : "opacity:.55;") + 'min-width:34px;padding:5px 6px;text-align:center;">' + (i + 1) + "</button>";
+        }).join("") +
+      "</div>" +
+    "</div>"
+  );
+}
+
+function renderResults() {
+  const r = state.lastRoundResult, isMock = r.mode === "mock";
+  const showMastered = !isMock && r.wrongIds.length === 0 && (r.round > 1 || r.mode === "mastery" || r.mode === "wrong");
+  return (
+    '<div class="panel col center gap3" style="text-align:center;padding:40px 20px;">' +
+      (showMastered ? '<div style="color:var(--accent-2);">' + iconSparkle() + '</div><h2 class="display txt" style="font-size:26px;font-weight:800;margin:0;">Collection Mastered!</h2>'
+        : isMock ? '<h2 class="display txt" style="font-size:26px;font-weight:800;margin:0;">Mock Exam ' + r.examNumber + ' Complete</h2><div class="dim mono" style="font-size:13px;">Q' + r.rangeStart + "\u2013" + r.rangeEnd + "</div>"
+        : '<h2 class="display txt" style="font-size:26px;font-weight:800;margin:0;">Round Complete</h2>') +
+      '<div class="mono" style="font-size:52px;font-weight:700;color:var(--accent);line-height:1.1;">' + r.correctCount + "/" + r.total + "</div>" +
+      '<div class="txt" style="font-size:18px;font-weight:600;">' + r.pct + "% Accuracy</div>" +
+      '<div class="row gap4 mono dim" style="font-size:13px;"><span>' + r.correctCount + " correct</span><span>" + r.wrongIds.length + " wrong</span><span>" + formatDuration(r.elapsedSec) + "</span></div>" +
+      '<div class="row gap3 wrapok" style="justify-content:center;margin-top:14px;">' +
+        '<button data-action="nav" data-screen="review" class="btn-secondary">Review Answers</button>' +
+        (r.wrongIds.length > 0 ? '<button data-action="repeat-round" class="btn-primary">Practice Wrong (' + r.wrongIds.length + ")</button>" : "") +
+        '<button data-action="nav" data-screen="dashboard" class="btn-secondary">Dashboard</button>' +
+      "</div>" +
+    "</div>"
+  );
+}
+
+function renderReview() {
+  const r = state.lastRoundResult;
+  return (
+    '<div class="row between" style="margin-bottom:14px;"><h2 class="display section-title txt">Answer Review</h2><button data-action="nav" data-screen="results" class="btn-secondary">Done</button></div>' +
+    '<div class="col gap3">' +
+      r.qids.map((qid) => {
+        const q = state.bank.find((b) => b.id === qid);
+        if (!q) return "";
+        const ans = r.answers[qid];
+        return '<div class="panel-flat" style="padding:16px;"><div class="mono dim" style="font-size:11px;text-transform:uppercase;margin-bottom:6px;">' + escapeHtml(q.category) + '</div><div class="txt" style="font-weight:500;margin-bottom:12px;line-height:1.45;">' + escapeHtml(q.question) + '</div><div class="col gap2">' +
+          q.choices.map((c, i) => {
+            const isCorrect = i === q.correct, isChosen = i === ans;
+            return '<div class="review-choice ' + (isCorrect ? "review-correct" : isChosen ? "review-wrong" : "") + '"><span class="mono" style="font-weight:700;margin-right:8px;">' + (["A", "B", "C", "D"][i] || (i + 1)) + "</span>" + escapeHtml(c) + (isChosen && !isCorrect ? ' <span class="dim" style="font-size:12px;">(your answer)</span>' : "") + (isCorrect ? ' <span style="color:var(--good);font-size:12px;font-weight:600;">(correct)</span>' : "") + "</div>";
+          }).join("") +
+          "</div>" + (ans === undefined ? '<div class="dim" style="font-size:12px;margin-top:8px;">Unanswered</div>' : "") + (q.explanation ? '<div class="dim" style="font-size:13px;margin-top:10px;font-style:italic;">' + escapeHtml(q.explanation) + "</div>" : "") + "</div>";
+      }).join("") +
+      '<button data-action="nav" data-screen="results" class="btn-primary" style="padding:14px;font-size:15px;">Back to Results</button>' +
+    "</div>"
+  );
+}
+
+function renderImport() {
+  const p = state.importProgress, sm = state.importSummary;
+  return (
+    '<h2 class="display section-title txt">Import Question Bank</h2>' +
+    '<p class="dim" style="font-size:14px;line-height:1.5;margin:4px 0 18px;">Upload a PDF, TXT, CSV, or JSON file. Each file creates its own isolated collection with separate mock exams.</p>' +
+    '<div class="upload-zone col center gap2" style="margin-bottom:18px;">' +
+      '<div style="color:var(--accent);">' + iconUpload() + "</div>" +
+      '<div class="txt" style="font-weight:600;font-size:14px;">Select a file (.pdf, .txt, .csv, .json)</div>' +
+      '<input type="file" id="fileInput" accept=".pdf,.txt,.csv,.json" data-action="file-change" style="max-width:280px;margin-top:4px;"/>' +
+    "</div>" +
+    (state.importBusy ? '<div class="panel" style="padding:16px;margin-bottom:18px;"><div class="txt" style="font-size:14px;font-weight:600;margin-bottom:8px;">' + escapeHtml(p ? (p.status || ("Scanning page " + p.page + " of " + p.total + "\u2026")) : "Reading file\u2026") + '</div><div class="track"><div class="fill" style="width:' + (p ? Math.round((p.page / p.total) * 100) : 5) + '%;"></div></div></div>' : "") +
+    '<textarea id="importTextarea" rows="7" class="mono" style="width:100%;margin-bottom:12px;" placeholder="...or paste JSON, CSV, or numbered reviewer text here">' + escapeHtml(state.importText) + "</textarea>" +
+    '<button data-action="import-parse-text" class="btn-primary" ' + (state.importBusy ? "disabled" : "") + ">Parse Pasted Text</button>" +
+    (sm ? '<div class="panel mono" style="padding:18px;line-height:1.85;margin-top:18px;font-size:13px;">' +
+      '<div class="txt" style="font-weight:700;">Imported: ' + sm.imported.toLocaleString() + "</div>" +
+      '<div class="txt">Auto-Detected Keys: ' + sm.autoDetected.toLocaleString() + "</div>" +
+      '<div class="txt">Needs Review: ' + sm.needsReview.toLocaleString() + "</div>" +
+      '<div class="dim">Skipped: ' + sm.skipped.toLocaleString() + " \u00b7 Time: " + sm.importTimeSec + "s</div>" +
+      (sm.ocrPages ? '<div class="dim">' + sm.ocrPages + " page(s) read via OCR</div>" : "") +
+    "</div>" : "")
+  );
+}
+
+function renderImportPreview() {
+  const pi = state.pendingImport, letters = ["A", "B", "C", "D"];
+  const autoDetected = pi.questions.filter((q) => !q.needsReview && q.correct !== null && q.correct !== undefined).length;
+  const preview = pi.questions.slice(0, 20);
+  return (
+    '<h2 class="display section-title txt">Import Preview</h2>' +
+    '<p class="dim" style="font-size:14px;margin:4px 0 14px;">Parsed <b>' + pi.questions.length.toLocaleString() + "</b> questions (" + autoDetected.toLocaleString() + " auto-keyed, " + (pi.questions.length - autoDetected).toLocaleString() + " needing review). Showing first " + preview.length + ".</p>" +
+    '<div class="col gap3" style="margin-bottom:18px;max-height:56vh;overflow:auto;">' +
+      preview.map((q) => '<div class="panel-flat previewcard ' + (q.needsReview ? "pc-review" : "pc-ok") + '" style="padding:14px;">' +
+        '<div class="mono dim" style="font-size:11px;margin-bottom:6px;">#' + (q.number != null ? q.number : "?") + " \u00b7 " + escapeHtml(q.category) + "</div>" +
+        '<div class="txt" style="font-weight:500;margin-bottom:8px;">' + escapeHtml(q.question) + "</div>" +
+        '<div class="col gap1" style="margin-bottom:8px;">' + q.choices.map((c, i) => '<div style="font-size:13px;' + (i === q.correct ? "color:var(--good);font-weight:700;" : "color:var(--dim);") + '">' + (letters[i] || (i + 1)) + ". " + escapeHtml(c) + "</div>").join("") + "</div>" +
+        '<div class="row between mono" style="font-size:11px;"><span style="color:' + (q.needsReview ? "var(--warn)" : "var(--good)") + ';">Key: ' + (q.correct !== null && q.correct !== undefined ? (letters[q.correct] || (q.correct + 1)) : "None") + '</span><span class="dim">' + q.confidence + "% conf</span></div>" +
+      "</div>").join("") +
+    "</div>" +
+    '<div class="row gap3 wrapok">' +
+      '<button data-action="import-confirm" class="btn-primary">Confirm Import (' + pi.questions.length.toLocaleString() + ")</button>" +
+      '<button data-action="import-cancel" class="btn-secondary">Cancel</button>' +
+    "</div>"
+  );
+}
+
+function renderEditor() {
+  const list = editorList(), letters = ["A", "B", "C", "D"];
+  if (!list.length) {
+    return '<div class="panel col center gap3" style="text-align:center;padding:56px 20px;"><div style="color:var(--good);">' + iconCheck() + '</div><div class="txt" style="font-weight:700;">' + (state.editor.filter === "needsReview" ? "All questions have answer keys!" : "No matching questions.") + "</div>" +
+      (state.editor.filter === "needsReview" ? '<button data-action="editor-filter" data-filter="all" class="btn-secondary">Browse all questions</button>' : "") +
+      '<button data-action="nav" data-screen="dashboard" class="btn-primary">Dashboard</button></div>';
+  }
+  const idx = Math.min(state.editorIndex, list.length - 1), q = list[idx];
+  return (
+    '<div class="row between" style="margin-bottom:12px;"><h2 class="display section-title txt">Answer Editor</h2>' +
+      '<div class="row gap2"><button data-action="editor-undo" class="icon-btn" title="Undo" ' + (undoStack.length ? "" : "disabled") + '>\u21b6</button><button data-action="editor-redo" class="icon-btn" title="Redo" ' + (redoStack.length ? "" : "disabled") + ">\u21b7</button></div>" +
+    "</div>" +
+    '<div class="row gap2 wrapok" style="margin-bottom:12px;">' +
+      '<button class="chip ' + (state.editor.filter === "needsReview" ? "chip-active" : "") + '" data-action="editor-filter" data-filter="needsReview">Needs Review</button>' +
+      '<button class="chip ' + (state.editor.filter === "all" ? "chip-active" : "") + '" data-action="editor-filter" data-filter="all">All Questions</button>' +
+    "</div>" +
+    '<div class="panel-flat row gap2" style="padding:8px 12px;margin-bottom:14px;">' + iconSearch() + '<input id="editorSearchInput" type="search" placeholder="Search keyword or #number" value="' + escapeHtml(state.editor.search) + '" style="border:none;background:none;flex:1;padding:0;" data-action="editor-search-input"/></div>' +
+    '<div class="mono dim" style="font-size:12px;margin-bottom:8px;">Item ' + (idx + 1) + " of " + list.length + (q.number != null ? " \u00b7 #" + q.number : "") + "</div>" +
+    '<div class="panel" style="padding:20px;margin-bottom:16px;"><div class="mono dim" style="font-size:11px;text-transform:uppercase;margin-bottom:6px;">' + escapeHtml(q.category) + '</div><div class="txt" style="font-size:16px;line-height:1.5;">' + escapeHtml(q.question) + "</div></div>" +
+    '<div class="col gap3" style="margin-bottom:16px;">' +
+      q.choices.map((c, i) => '<button data-action="editor-set" data-qid="' + q.id + '" data-idx="' + i + '" class="answer-btn ' + (i === q.correct ? "answer-selected" : "") + '"><span class="answer-letter mono">' + (letters[i] || (i + 1)) + '</span><span>' + escapeHtml(c) + "</span></button>").join("") +
+    "</div>" +
+    '<div class="row between wrapok gap2">' +
+      '<button data-action="editor-clear" data-qid="' + q.id + '" class="btn-secondary" ' + (q.correct === null || q.correct === undefined ? "disabled" : "") + ">Clear</button>" +
+      '<div class="row gap2"><button data-action="editor-prev" class="btn-secondary" ' + (idx === 0 ? "disabled" : "") + '>\u2039 Prev</button><button data-action="editor-next" class="btn-secondary" ' + (idx >= list.length - 1 ? "disabled" : "") + ">Next \u203a</button></div>" +
+    "</div>"
+  );
+}
+
+const LIBRARY_PAGE_SIZE = 50;
+function renderLibrary() {
+  const search = state.librarySearch.toLowerCase();
+  const filtered = getActiveBank().filter((q) => (!search || q.question.toLowerCase().includes(search)) && (state.libraryFilter === "all" ? true : state.libraryFilter === "bookmarked" ? q.bookmarked : q.correct === null || q.correct === undefined));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / LIBRARY_PAGE_SIZE));
+  const page = Math.min(state.libraryPage, totalPages - 1);
+  const pageItems = filtered.slice(page * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE + LIBRARY_PAGE_SIZE);
+  const filters = [["all", "All"], ["bookmarked", "Bookmarked"], ["needsAnswer", "Needs Key"]];
+  return (
+    '<h2 class="display section-title txt" style="margin-bottom:12px;">Library</h2>' +
+    '<div class="row gap2 wrapok" style="margin-bottom:12px;">' +
+      '<div class="panel-flat row gap2" style="padding:8px 12px;flex:1;min-width:200px;">' + iconSearch() + '<input id="librarySearchInput" type="search" placeholder="Search questions\u2026" value="' + escapeHtml(state.librarySearch) + '" style="border:none;background:none;flex:1;padding:0;" data-action="search-input"/></div>' +
+      '<div class="row gap1">' + filters.map(([f, label]) => '<button data-action="library-filter" data-filter="' + f + '" class="chip ' + (state.libraryFilter === f ? "chip-active" : "") + '">' + label + "</button>").join("") + "</div>" +
+    "</div>" +
+    '<div class="mono dim" style="font-size:12px;margin-bottom:10px;">' + filtered.length + " question" + (filtered.length === 1 ? "" : "s") + (totalPages > 1 ? " \u00b7 page " + (page + 1) + "/" + totalPages : "") + "</div>" +
+    '<div class="col gap2">' +
+      pageItems.map((q) => {
+        const s = state.stats[q.id], acc = s && s.timesAnswered ? Math.round((s.timesCorrect / s.timesAnswered) * 100) : null;
+        return '<div class="panel-flat row gap3" style="padding:14px;align-items:flex-start;">' +
+          '<button data-action="toggle-bookmark" data-qid="' + q.id + '" style="background:none;border:none;padding:2px 0;color:' + (q.bookmarked ? "var(--accent)" : "var(--dim)") + ';">' + iconBookmark(q.bookmarked) + "</button>" +
+          '<div style="flex:1;"><div class="mono dim" style="font-size:11px;text-transform:uppercase;margin-bottom:4px;">' + escapeHtml(q.category) + '</div><div class="txt" style="font-size:14px;line-height:1.45;">' + escapeHtml(q.question) + "</div></div>" +
+          '<div class="mono dim" style="font-size:12px;white-space:nowrap;">' + (q.correct === null || q.correct === undefined ? '<span style="color:var(--warn);">needs key</span>' : acc != null ? acc + "%" : "\u2014") + "</div>" +
+        "</div>";
+      }).join("") +
+      (!filtered.length ? '<div class="dim" style="text-align:center;padding:36px 0;">No questions match.</div>' : "") +
+    "</div>" +
+    (totalPages > 1 ? '<div class="row between" style="margin-top:16px;"><button data-action="library-page" data-dir="prev" class="btn-secondary" ' + (page === 0 ? "disabled" : "") + '>\u2039 Prev</button><span class="mono dim" style="font-size:12px;">' + (page + 1) + " / " + totalPages + '</span><button data-action="library-page" data-dir="next" class="btn-secondary" ' + (page >= totalPages - 1 ? "disabled" : "") + ">Next \u203a</button></div>" : "")
+  );
+}
+
+function renderDebugPanel() {
+  const s = computeDashboardStats();
+  const rows = [
+    ["Total Loaded", state.bank.length], ["Collection", state.activeFile],
+    ["Answerable", s.answerableCount], ["Missing Key", s.needKey],
+    ["DB Status", state.dbSaveStatus], ["Errors", state.importErrors.length],
+  ];
+  return '<div class="debugpanel mono"><div class="row between" style="margin-bottom:6px;"><b>Debug</b><button data-action="debug-close" style="background:none;border:none;color:var(--dim);">' + iconX() + "</button></div>" +
+    rows.map((r) => '<div class="row between"><span class="dim">' + r[0] + '</span><span class="txt">' + escapeHtml(String(r[1])) + "</span></div>").join("") +
+    (state.importErrors.length ? '<div style="margin-top:8px;">' + state.importErrors.slice(-4).map((e) => '<div class="dim" style="font-size:10px;">' + escapeHtml(e) + "</div>").join("") + "</div>" : "") +
+  "</div>";
+}
+
+// ---------- Import Actions ----------
+async function handlePdfFile(file) {
+  state.importBusy = true; state.importProgress = null; state.importSummary = null; render();
+  const t0 = Date.now();
+  try {
+    const result = await ImportPipeline.fromPdf(file, (page, total, status) => { state.importProgress = { page, total, status }; render(); });
+    state.importBusy = false; finishParsing(result, t0);
+  } catch (err) {
+    console.error(err); state.importBusy = false; state.importErrors.push(String(err && err.message || err));
+    setToast("Couldn't read that PDF."); render();
+  }
+}
+async function handleGenericFile(file) {
+  if (file.name.split(".").pop().toLowerCase() === "pdf") { await handlePdfFile(file); return; }
+  state.importText = await file.text(); state.importFilename = file.name; render(); runParseText();
+}
+function runParseText() {
+  const t0 = Date.now();
+  const result = ImportPipeline.fromText(state.importText, state.importFilename || "Pasted Text");
+  state.importFilename = null; finishParsing(result, t0);
+}
+function finishParsing(result, t0) {
+  const importTimeSec = ((Date.now() - t0) / 1000).toFixed(1);
+  if (result.errors && result.errors.length) state.importErrors.push(...result.errors);
+  if (!result.questions.length) { setToast("No questions were found in this file."); render(); return; }
+  state.pendingImport = { questions: result.questions, skippedBlocks: result.skippedBlocks, numPages: result.numPages, failedPages: result.failedPages, ocrPages: result.ocrPages || 0, importTimeSec };
+  state.screen = "importPreview"; render();
+}
+function confirmImport() {
+  const pi = state.pendingImport;
+  const { added, backfilled, skippedDupe } = commitQuestions(pi.questions);
+  const autoDetected = pi.questions.filter((q) => !q.needsReview && q.correct !== null && q.correct !== undefined).length;
+  state.importSummary = { imported: added, autoDetected, needsReview: pi.questions.length - autoDetected, skipped: pi.skippedBlocks, importTimeSec: pi.importTimeSec, backfilled, skippedDupe, failedPages: pi.failedPages, ocrPages: pi.ocrPages || 0 };
+  if (pi.questions.length > 0) state.activeFile = pi.questions[0].sourceFile || "Unknown Source";
+  setToast("Imported " + added.toLocaleString() + " question" + (added === 1 ? "" : "s") + ".");
+  state.pendingImport = null; state.screen = "import"; render();
+}
+
+// ---------- Events ----------
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-action]");
+  if (!el) return;
+  const action = el.getAttribute("data-action");
+  switch (action) {
+    case "nav": state.screen = el.getAttribute("data-screen"); if (state.screen === "editor") state.editorIndex = 0; render(); break;
+    case "toggle-theme": state.theme = state.theme === "dark" ? "light" : "dark"; persistSettings(); render(); break;
+    case "rename-app": {
+      const newName = prompt("Enter a subject name:", state.appName);
+      if (newName !== null && newName.trim() !== "") { state.appName = newName.trim(); persistSettings(); render(); }
+      break;
+    }
+    case "start-mode": {
+      const mode = el.getAttribute("data-mode"), withCount = el.getAttribute("data-withcount") === "1";
+      startSession(mode, withCount ? Math.min(state["modeCount_" + mode] || 25, computeDashboardStats().answerableCount) : undefined);
+      break;
+    }
+    case "mode-count": state["modeCount_" + el.getAttribute("data-mode")] = parseInt(el.getAttribute("data-n"), 10); render(); break;
+    case "answer": state.session.answers[el.getAttribute("data-qid")] = parseInt(el.getAttribute("data-idx"), 10); render(); break;
+    case "quiz-next": state.session.index = Math.min(state.session.index + 1, state.session.questionIds.length - 1); render(); break;
+    case "quiz-prev": state.session.index = Math.max(state.session.index - 1, 0); render(); break;
+    case "quiz-finish": attemptFinishQuiz(); break;
+    case "mock-submit-cancel": state.mockSubmitConfirming = false; render(); break;
+    case "quiz-exit": state.session = null; state.mockSubmitConfirming = false; state.screen = "dashboard"; render(); break;
+    case "repeat-round": startRepeatRound(); break;
+    case "start-mock": startMockExam(el.getAttribute("data-examid"), el.getAttribute("data-shuffled") === "true"); break;
+    case "palette-jump": state.session.index = parseInt(el.getAttribute("data-idx"), 10); render(); break;
+    case "editor-filter": state.editor.filter = el.getAttribute("data-filter"); state.editorIndex = 0; render(); break;
+    case "editor-set": editorSetAnswer(el.getAttribute("data-qid"), parseInt(el.getAttribute("data-idx"), 10)); break;
+    case "editor-clear": editorClearAnswer(el.getAttribute("data-qid")); break;
+    case "editor-prev": state.editorIndex = Math.max(0, state.editorIndex - 1); render(); break;
+    case "editor-next": state.editorIndex = Math.min(editorList().length - 1, state.editorIndex + 1); render(); break;
+    case "editor-undo": editorUndo(); break;
+    case "editor-redo": editorRedo(); break;
+    case "toggle-bookmark": { const q = state.bank.find((b) => b.id === el.getAttribute("data-qid")); if (q) q.bookmarked = !q.bookmarked; persistBank(); render(); break; }
+    case "library-filter": state.libraryFilter = el.getAttribute("data-filter"); state.libraryPage = 0; render(); break;
+    case "library-page": state.libraryPage = Math.max(0, state.libraryPage + (el.getAttribute("data-dir") === "next" ? 1 : -1)); render(); break;
+    case "ask-reset": state.resetConfirming = true; render(); break;
+    case "cancel-reset": state.resetConfirming = false; render(); break;
+    case "confirm-reset": {
+      state.bank = []; state.stats = {}; state.meta = { bestScorePct: 0, currentStreakDays: 0, lastStudyDateISO: null, totalStudySeconds: 0, quizSessions: 0 };
+      state.mockExamHistory = {}; state.session = null; state.resetConfirming = false; undoStack = []; redoStack = []; state.activeFile = "All";
+      persistBank(); persistStats(); persistMeta(); persistMockExams();
+      setToast("Progress reset."); state.screen = "dashboard"; render(); break;
+    }
+    case "import-parse-text": state.importFilename = "Pasted Text"; runParseText(); break;
+    case "import-confirm": confirmImport(); break;
+    case "import-cancel": state.pendingImport = null; state.screen = "import"; render(); break;
+    case "debug-close": state.debugOpen = false; render(); break;
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "fileInput" && e.target.files && e.target.files[0]) { handleGenericFile(e.target.files[0]); e.target.value = ""; }
+  else if (e.target.getAttribute("data-action") === "change-active-file") { state.activeFile = e.target.value; render(); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "importTextarea") state.importText = e.target.value;
+  else if (e.target.id === "librarySearchInput") { state.librarySearch = e.target.value; state.libraryPage = 0; render(); }
+  else if (e.target.id === "editorSearchInput") { state.editor.search = e.target.value; state.editorIndex = 0; render(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "d") { state.debugOpen = !state.debugOpen; render(); return; }
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (tag === "TEXTAREA" || tag === "INPUT") return;
+  if (state.screen === "quiz" && state.session) {
+    const qid = state.session.questionIds[state.session.index], q = state.bank.find((b) => b.id === qid);
+    if (["1", "2", "3", "4"].includes(e.key)) { const idx = parseInt(e.key, 10) - 1; if (q && idx < q.choices.length) { state.session.answers[qid] = idx; render(); } }
+    else if (e.key === "ArrowRight" || e.key === "Enter") { if (state.session.index === state.session.questionIds.length - 1) attemptFinishQuiz(); else { state.session.index++; render(); } }
+    else if (e.key === "ArrowLeft") { state.session.index = Math.max(0, state.session.index - 1); render(); }
+  } else if (state.screen === "editor") {
+    const list = editorList(), q = list[Math.min(state.editorIndex, list.length - 1)];
+    if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); editorUndo(); }
+    else if (e.ctrlKey && e.key.toLowerCase() === "y") { e.preventDefault(); editorRedo(); }
+    else if (q && ["a", "b", "c", "d"].includes(e.key.toLowerCase())) editorSetAnswer(q.id, "abcd".indexOf(e.key.toLowerCase()));
+    else if (q && e.key === "Backspace") editorClearAnswer(q.id);
+    else if (e.key === "ArrowRight") { state.editorIndex = Math.min(list.length - 1, state.editorIndex + 1); render(); }
+    else if (e.key === "ArrowLeft") { state.editorIndex = Math.max(0, state.editorIndex - 1); render(); }
+  }
+});
+setInterval(() => { if (state.screen === "quiz" && state.session) render(); }, 1000);
+
+<script>
+(function(){
+  try {
+    var seed = {"appName":"MATIBAG","bank":[]};
+    if (!window.localStorage.getItem("settings")) {
+      window.localStorage.setItem("settings", JSON.stringify({ theme: "dark", appName: seed.appName || "MATIBAG" }));
+    }
+    if (seed.bank && seed.bank.length > 0 && !window.localStorage.getItem("bank")) {
+      window.localStorage.setItem("bank", JSON.stringify(seed.bank));
+    }
+  } catch (e) {}
+})();
+</script>
+
+loadAll();
+</script>
+</body>
+</html>
